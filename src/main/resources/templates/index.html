@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Attendance Management System</title>
+  <style>
+    body { margin:0; font-family:Arial; background:#eef2ff; color:#1e293b; }
+    header { background:linear-gradient(90deg,#4338ca,#0891b2); color:white; padding:24px; text-align:center; }
+    main { max-width:1000px; margin:auto; padding:20px; }
+    .cards { display:flex; gap:12px; flex-wrap:wrap; }
+    .card, section { background:white; border-radius:12px; padding:16px; box-shadow:0 3px 8px #0002; }
+    .card { flex:1; text-align:center; }
+    .card b { display:block; font-size:30px; }
+    section { margin-top:16px; overflow-x:auto; }
+    input { padding:9px; border:1px solid #cbd5e1; border-radius:6px; }
+    button { padding:8px 12px; border:0; border-radius:6px; background:#4338ca; color:white; cursor:pointer; }
+    .green { background:#15803d; } .red { background:#b91c1c; } .grey { background:#64748b; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { padding:10px; border-bottom:1px solid #e2e8f0; text-align:left; }
+    tr.low { background:#fee2e2; }
+    .bar { width:110px; height:8px; background:#e2e8f0; border-radius:4px; }
+    .bar div { height:8px; border-radius:4px; background:#15803d; }
+    .low .bar div { background:#b91c1c; }
+    form { display:inline; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Smart Attendance Management System</h1>
+  <p>Minimum attendance required: 75%</p>
+  <p id="date"></p>
+</header>
+
+<main th:with="total=${#lists.size(students)}, low=${#lists.size(students.?[low])}">
+  <div class="cards">
+    <div class="card">Total Students<b th:text="${total}">0</b></div>
+    <div class="card">Present (last class)<b th:text="${#lists.size(students.?[present])}">0</b></div>
+    <div class="card">Below 75%<b style="color:#b91c1c" th:text="${low}">0</b></div>
+  </div>
+
+  <section th:if="${low > 0}" style="border-left:6px solid #b91c1c">
+    <b>⚠ Attendance alert: please attend classes regularly.</b>
+    <p th:each="s : ${students.?[low]}" th:text="${s.name} + ' is at ' + ${s.percentage} + '%'"></p>
+  </section>
+
+  <section>
+    <h2>Add Student</h2>
+    <form action="/add" method="post">
+      <input name="name" placeholder="Student name" required>
+      <button>Add</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Attendance Register</h2>
+    <input id="search" placeholder="Search by name" oninput="findStudent()">
+    <button onclick="download()">Download report</button>
+    <table id="list">
+      <tr><th>ID</th><th>Name</th><th>Classes</th><th>Percentage</th><th>Remark</th><th>Actions</th></tr>
+      <tr class="row" th:each="s : ${students}" th:classappend="${s.low} ? 'low'">
+        <td th:text="${s.id}"></td>
+        <td class="name" th:text="${s.name}"></td>
+        <td th:text="${s.attended} + ' / ' + ${s.total}"></td>
+        <td>
+          <b th:text="${s.percentage} + '%'"></b>
+          <div class="bar"><div th:style="'width:' + ${s.percentage} + '%'"></div></div>
+        </td>
+        <td th:text="${s.message}"></td>
+        <td>
+          <form action="/mark" method="post">
+            <input type="hidden" name="id" th:value="${s.id}">
+            <button class="green" name="present" value="true">Present</button>
+            <button class="red" name="present" value="false">Absent</button>
+          </form>
+          <form action="/delete" method="post" onsubmit="return confirm('Delete this student?')">
+            <input type="hidden" name="id" th:value="${s.id}">
+            <button class="grey">Delete</button>
+          </form>
+        </td>
+      </tr>
+    </table>
+  </section>
+</main>
+
+<script>
+  document.getElementById('date').textContent = new Date().toDateString();
+
+  function findStudent() {
+    var text = document.getElementById('search').value.toLowerCase();
+    document.querySelectorAll('.row').forEach(function (row) {
+      var name = row.querySelector('.name').textContent.toLowerCase();
+      row.style.display = name.includes(text) ? '' : 'none';
+    });
+  }
+
+  function download() {
+    var lines = ['ID,Name,Classes,Percentage'];
+    document.querySelectorAll('.row').forEach(function (row) {
+      var c = row.cells;
+      lines.push([0, 1, 2, 3].map(function (i) {
+        return '"' + c[i].innerText.trim() + '"';
+      }).join(','));
+    });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    link.download = 'attendance.csv';
+    link.click();
+  }
+</script>
+</body>
+</html>
